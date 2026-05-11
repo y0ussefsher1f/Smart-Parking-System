@@ -135,6 +135,7 @@ void setup() {
 
   // WiFi + MQTT
   setup_wifi();
+  client.setKeepAlive(5);          // broker detects dropout within ~8s
   client.setServer(mqtt_server, mqtt_port);
   client.setCallback(mqttCallback);
 
