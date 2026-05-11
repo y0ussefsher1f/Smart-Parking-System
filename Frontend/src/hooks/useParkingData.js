@@ -11,6 +11,7 @@ export function useParkingData() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [esp32Online, setEsp32Online] = useState(false);
   const intervalRef = useRef(null);
 
   const poll = useCallback(async () => {
@@ -21,6 +22,7 @@ export function useParkingData() {
       ]);
 
       setData(status);
+      setEsp32Online(status.esp32Online ?? false);
       setError(null);
 
       if (loading) setLoading(false);
@@ -45,5 +47,5 @@ export function useParkingData() {
     };
   }, [poll]);
 
-  return { data, loading, error };
+  return { data, loading, error, esp32Online };
 }

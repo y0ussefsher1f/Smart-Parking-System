@@ -23,6 +23,7 @@ let parkingState = {
 };
 
 let mqttConnected = false;
+let esp32Online = false;
 
 // ===== MQTT Connection =====
 const MQTT_BROKER = 'mqtt://nozomi.proxy.rlwy.net:59100';
@@ -43,9 +44,24 @@ client.on('connect', () => {
       console.log(`[MQTT] Subscribed to "${MQTT_TOPIC}"`);
     }
   });
+  client.subscribe('parking/presence', (err) => {
+    if (err) {
+      console.error(`[MQTT] Subscribe error (presence):`, err.message);
+    } else {
+      console.log(`[MQTT] Subscribed to "parking/presence"`);
+    }
+  });
 });
 
 client.on('message', (topic, message) => {
+  // ---- ESP32 presence ----
+  if (topic === 'parking/presence') {
+    esp32Online = message.toString() === 'ONLINE';
+    console.log(`[MQTT] ESP32 presence: ${message.toString()}`);
+    return;
+  }
+
+  // ---- Parking status ----
   try {
     const data = JSON.parse(message.toString());
 
@@ -88,7 +104,7 @@ client.on('reconnect', () => {
 
 // Primary endpoint: full parking status
 app.get('/status', (req, res) => {
-  res.json(parkingState);
+  res.json({ ...parkingState, esp32Online });
 });
 
 // Health check / connection info

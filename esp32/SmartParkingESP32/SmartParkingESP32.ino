@@ -5,8 +5,8 @@
 #include <ESP32Servo.h>
 
 // ================= WIFI =================
-const char* ssid     = "Sh.abdo";
-const char* password = "0566022110";
+const char* ssid     = "Youssef’s iPhone";
+const char* password = "123456789";
 
 // ================= MQTT =================
 const char* mqtt_server = "nozomi.proxy.rlwy.net";
@@ -34,7 +34,7 @@ Servo gate;
 #define IR_AFTER  25   // inside sensor  (after gate)
 
 // ================= STATE =================
-enum State { IDLE, ENTERING, EXITING, BLOCKED };
+enum State { IDLE, ENTERING, EXITING, BLOCKED, MANUAL_OPEN };
 State gateState = IDLE;
 
 unsigned long gateOpenedAt = 0;
@@ -77,10 +77,9 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   Serial.printf("MQTT [%s]: %s\n", topic, msg.c_str());
 
   if (String(topic) == "parking/control") {
-    if (msg == "OPEN" && gateState == IDLE) {
+    if (msg == "OPEN") {
       gate.write(90);
-      gateOpenedAt = millis();
-      gateState = ENTERING;
+      gateState = MANUAL_OPEN;
     }
     if (msg == "CLOSE") {
       gate.write(0);
@@ -93,8 +92,13 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 void reconnect() {
   while (!client.connected()) {
     Serial.print("Connecting to MQTT...");
-    if (client.connect("ESP32ParkingClient")) {
+    // Last Will: broker publishes OFFLINE to parking/presence if we drop
+    if (client.connect("ESP32ParkingClient",
+                       nullptr, nullptr,
+                       "parking/presence", 0, true, "OFFLINE")) {
       Serial.println("connected!");
+      // Announce we are online (retained so backend sees it on reconnect)
+      client.publish("parking/presence", "ONLINE", true);
       client.subscribe("parking/control");
     } else {
       Serial.printf("failed (rc=%d), retrying in 2s\n", client.state());
@@ -228,6 +232,10 @@ void loop() {
         Serial.println("Gate: IDLE (blocked person left)");
       }
       break;
+
+    case MANUAL_OPEN:
+      // Stay open until manual CLOSE is received.
+      break;
   }
 
   // Save IR state for next loop edge detection
@@ -242,9 +250,10 @@ void loop() {
 
   lcd.setCursor(0, 1);
   switch (gateState) {
-    case BLOCKED:   lcd.print("NO ENTRY - FULL "); break;
-    case ENTERING:  lcd.print("GATE OPEN - IN  "); break;
-    case EXITING:   lcd.print("GATE OPEN - OUT "); break;
+    case BLOCKED:     lcd.print("NO ENTRY - FULL "); break;
+    case ENTERING:    lcd.print("GATE OPEN - IN  "); break;
+    case EXITING:     lcd.print("GATE OPEN - OUT "); break;
+    case MANUAL_OPEN: lcd.print("GATE OPEN - MAN "); break;
     case IDLE:
       if (available == 0) lcd.print("PARKING FULL    ");
       else                lcd.print("WELCOME         ");
@@ -255,10 +264,11 @@ void loop() {
   if (s1 != lastS1 || s2 != lastS2 || s3 != lastS3 || gateState != lastGateState) {
     const char* gateStr;
     switch (gateState) {
-      case ENTERING: gateStr = "ENTERING"; break;
-      case EXITING:  gateStr = "EXITING";  break;
-      case BLOCKED:  gateStr = "BLOCKED";  break;
-      default:       gateStr = "CLOSED";   break;
+      case ENTERING:    gateStr = "ENTERING"; break;
+      case EXITING:     gateStr = "EXITING";  break;
+      case BLOCKED:     gateStr = "BLOCKED";  break;
+      case MANUAL_OPEN: gateStr = "MANUAL_OPEN"; break;
+      default:          gateStr = "CLOSED";   break;
     }
 
     char msg[128];

@@ -7,11 +7,11 @@ import Footer from './components/Footer';
 import { useParkingData } from './hooks/useParkingData';
 
 export default function App() {
-  const { data, loading, error } = useParkingData();
+  const { data, loading, error, esp32Online } = useParkingData();
 
   return (
     <div className="app-wrapper">
-      <Header />
+      <Header esp32Online={esp32Online} />
 
       <main className="main-content">
         {loading && (
