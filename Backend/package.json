@@ -1,0 +1,19 @@
+{
+  "name": "smart-parking-backend",
+  "version": "1.0.0",
+  "description": "Backend server for Smart Parking IoT system",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": ["iot", "parking", "mqtt"],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.2.1",
+    "mqtt": "^5.15.1"
+  }
+}
